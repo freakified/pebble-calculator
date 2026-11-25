@@ -81,9 +81,25 @@ static const VibePattern s_vibe_pattern = {.durations = s_vibe_durations,
 // Touch handling
 // ---------------------------------------------------------------------------
 
+// Set when the backlight turns off: the next touch only wakes the screen and
+// doesn't press anything, so lighting it up in the dark (or brushing it while
+// it's idle) can't fire a key. By the time a touchdown arrives the firmware
+// has already started lighting the screen, so light_is_on() can't tell a
+// waking touch apart; but the "on" edge is delivered just after the touchdown,
+// so it only clears this for wakes from elsewhere (wrist flick, button).
+// Every touchdown clears it too, so a light that stays off (backlight
+// disabled, bright ambient light) costs at most one touch.
+static bool s_wake_pending;
+
+static void prv_backlight_handler(bool on) { s_wake_pending = !on; }
+
 static void prv_touch_handler(const TouchEvent *event, void *context) {
   switch (event->type) {
   case TouchEvent_Touchdown: {
+    if (s_wake_pending) {
+      s_wake_pending = false;
+      break;
+    }
     s_touch_origin = GPoint(event->x, event->y);
     s_touch_last = s_touch_origin;
     s_motion_ref = s_touch_origin;
@@ -248,6 +264,8 @@ static void prv_window_load(Window *window) {
   if (touch_service_is_enabled()) {
     touch_service_subscribe(prv_touch_handler, NULL);
   }
+  s_wake_pending = false;
+  backlight_service_subscribe(prv_backlight_handler);
 }
 
 static void prv_window_unload(Window *window) {
@@ -255,6 +273,7 @@ static void prv_window_unload(Window *window) {
   light_enable(false);
 
   touch_service_unsubscribe();
+  backlight_service_unsubscribe();
   calc_ui_destroy(s_ui_layer);
   s_ui_layer = NULL;
 }
