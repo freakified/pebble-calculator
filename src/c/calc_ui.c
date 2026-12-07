@@ -45,6 +45,9 @@
 #define BUBBLE_OVERLAP 6
 #define BUBBLE_BORDER 2
 #define BUBBLE_MAX_NUDGE 48
+// Hold delay before the press-preview bubble appears, so quick taps don't
+// flash it while deliberate holds reveal the key under the fingertip.
+#define BUBBLE_DELAY_MS 130
 
 // Colors
 #define COLOR_BG GColorBlack
@@ -96,6 +99,25 @@ static int s_pressed_index = -1;
 // When the pressed button's gesture has been dragged to a cancel position, it
 // stays highlighted but in a muted grey rather than the committing white.
 static bool s_pressed_cancel = false;
+static AppTimer *s_bubble_timer = NULL;
+static bool s_bubble_visible = false;
+
+static void prv_cancel_bubble_timer(void) {
+  if (s_bubble_timer) {
+    app_timer_cancel(s_bubble_timer);
+    s_bubble_timer = NULL;
+  }
+}
+
+static void prv_bubble_timer_cb(void *context) {
+  s_bubble_timer = NULL;
+  if (s_pressed_index >= 0) {
+    s_bubble_visible = true;
+    if (!s_pressed_cancel) {
+      calc_ui_mark_dirty();
+    }
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Drawing helpers
@@ -631,7 +653,7 @@ static void prv_fill_bubble(GContext *ctx, GRect r, GColor bg) {
 // will commit while the key itself is hidden under your fingertip. Hides when
 // the gesture has been dragged into touch-cancel range.
 static void prv_draw_key_bubble(GContext *ctx, GRect bounds) {
-  if (!s_engine || s_pressed_index < 0 || s_pressed_cancel)
+  if (!s_engine || s_pressed_index < 0 || s_pressed_cancel || !s_bubble_visible)
     return;
   const CalcButton *btn = calc_buttons_get(s_engine->page, s_pressed_index);
   if (!btn || btn->style == BUTTON_STYLE_NONE ||
@@ -680,6 +702,10 @@ Layer *calc_ui_create(GRect bounds) {
 }
 
 void calc_ui_destroy(Layer *layer) {
+  prv_cancel_bubble_timer();
+  s_bubble_visible = false;
+  s_pressed_index = -1;
+  s_pressed_cancel = false;
   if (layer) {
     layer_destroy(layer);
   }
@@ -689,6 +715,15 @@ void calc_ui_destroy(Layer *layer) {
 }
 
 void calc_ui_set_pressed(int button_index, bool cancel) {
+  if (button_index < 0) {
+    prv_cancel_bubble_timer();
+    s_bubble_visible = false;
+  } else if (button_index != s_pressed_index) {
+    prv_cancel_bubble_timer();
+    s_bubble_visible = false;
+    s_bubble_timer =
+        app_timer_register(BUBBLE_DELAY_MS, prv_bubble_timer_cb, NULL);
+  }
   s_pressed_index = button_index;
   s_pressed_cancel = cancel;
 }
