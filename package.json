@@ -28,7 +28,8 @@
       "SWIPE_PAGING",
       "KEY_UP_ACTION",
       "KEY_SELECT_ACTION",
-      "KEY_DOWN_ACTION"
+      "KEY_DOWN_ACTION",
+      "DECIMAL_SEPARATOR"
     ],
     "resources": {
       "media": [

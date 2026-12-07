@@ -110,6 +110,17 @@ module.exports = [
         "label": "Swipe to Change Pages",
         "defaultValue": true,
         "description": "If enabled, you can change pages by swiping left or right on the screen."
+      },
+      {
+        "type": "select",
+        "messageKey": "DECIMAL_SEPARATOR",
+        "label": "Decimal Separator",
+        "description": "For those locales that prefer a different decimal separator",
+        "defaultValue": 0,
+        "options": [
+          { "label": "Period (.)", "value": 0 },
+          { "label": "Comma (,)", "value": 1 }
+        ]
       }
     ]
   },

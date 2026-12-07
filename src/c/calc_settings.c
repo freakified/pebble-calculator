@@ -3,6 +3,7 @@
 static bool s_haptic_feedback = true;
 static bool s_keep_backlight = false;
 static bool s_swipe_paging = true;
+static bool s_decimal_comma = false;
 static int s_key_up = KEYFUNC_BACKSPACE;
 static int s_key_select = KEYFUNC_PAGE_NEXT;
 static int s_key_down = KEYFUNC_NEGATE;
@@ -17,6 +18,10 @@ bool calc_settings_keep_backlight(void) {
 
 bool calc_settings_swipe_paging_enabled(void) {
   return s_swipe_paging;
+}
+
+bool calc_settings_decimal_comma(void) {
+  return s_decimal_comma;
 }
 
 // Map a curated KeyFunc id (persisted / from Clay) to the CalcAction the engine
@@ -59,9 +64,9 @@ static CalcAction prv_resolve_keyfunc(int kf) {
 }
 
 // Clay `select` values arrive as C strings (HTML <option> values are always
-// strings), not integers — so read the KeyFunc id defensively, accepting either
+// strings), not integers — so read them defensively, accepting either
 // representation.
-static int prv_read_keyfunc_tuple(const Tuple *t) {
+static int prv_read_select_int(const Tuple *t) {
   if (t->type == TUPLE_CSTRING) {
     return atoi(t->value->cstring);
   }
@@ -118,6 +123,10 @@ void calc_settings_load(CalcEngine *engine) {
 
   if (persist_exists(PERSIST_KEY_SWIPE_PAGING)) {
     s_swipe_paging = persist_read_bool(PERSIST_KEY_SWIPE_PAGING);
+  }
+
+  if (persist_exists(PERSIST_KEY_DECIMAL_COMMA)) {
+    s_decimal_comma = persist_read_bool(PERSIST_KEY_DECIMAL_COMMA);
   }
 
   // Only accept a stored id in the valid KeyFunc range; anything else keeps the
@@ -185,22 +194,29 @@ void calc_settings_handle_inbox(DictionaryIterator *iter, CalcEngine *engine) {
 
   Tuple *key_up_tuple = dict_find(iter, MESSAGE_KEY_KEY_UP_ACTION);
   if (key_up_tuple) {
-    s_key_up = prv_read_keyfunc_tuple(key_up_tuple);
+    s_key_up = prv_read_select_int(key_up_tuple);
     persist_write_int(PERSIST_KEY_ACTION_UP, s_key_up);
     APP_LOG(APP_LOG_LEVEL_INFO, "UP key action set to %d", s_key_up);
   }
 
   Tuple *key_select_tuple = dict_find(iter, MESSAGE_KEY_KEY_SELECT_ACTION);
   if (key_select_tuple) {
-    s_key_select = prv_read_keyfunc_tuple(key_select_tuple);
+    s_key_select = prv_read_select_int(key_select_tuple);
     persist_write_int(PERSIST_KEY_ACTION_SELECT, s_key_select);
     APP_LOG(APP_LOG_LEVEL_INFO, "SELECT key action set to %d", s_key_select);
   }
 
   Tuple *key_down_tuple = dict_find(iter, MESSAGE_KEY_KEY_DOWN_ACTION);
   if (key_down_tuple) {
-    s_key_down = prv_read_keyfunc_tuple(key_down_tuple);
+    s_key_down = prv_read_select_int(key_down_tuple);
     persist_write_int(PERSIST_KEY_ACTION_DOWN, s_key_down);
     APP_LOG(APP_LOG_LEVEL_INFO, "DOWN key action set to %d", s_key_down);
+  }
+
+  Tuple *dec_sep_tuple = dict_find(iter, MESSAGE_KEY_DECIMAL_SEPARATOR);
+  if (dec_sep_tuple) {
+    s_decimal_comma = prv_read_select_int(dec_sep_tuple) != 0;
+    persist_write_bool(PERSIST_KEY_DECIMAL_COMMA, s_decimal_comma);
+    APP_LOG(APP_LOG_LEVEL_INFO, "Decimal comma set to %d", s_decimal_comma);
   }
 }

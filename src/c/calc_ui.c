@@ -2,6 +2,7 @@
 #include "calc_buttons.h"
 #include "calc_fonts.h"
 #include "calc_icons.h"
+#include "calc_settings.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -99,6 +100,18 @@ static bool s_pressed_cancel = false;
 // ---------------------------------------------------------------------------
 // Drawing helpers
 // ---------------------------------------------------------------------------
+
+// Replace '.' with ',' in-place when comma decimal separator is enabled.
+static void prv_localize_decimal(char *str) {
+  if (!calc_settings_decimal_comma()) {
+    return;
+  }
+  for (char *p = str; *p; p++) {
+    if (*p == '.') {
+      *p = ',';
+    }
+  }
+}
 
 // If str has a fractional part whose tail is 4+ identical digits, write a
 // shortened version into buf that fills up to max_digits total digits, then
@@ -270,6 +283,7 @@ static void prv_draw_display(GContext *ctx, GRect bounds) {
   } else {
     calc_engine_get_secondary_display(s_engine, sec_buf, sizeof(sec_buf));
   }
+  prv_localize_decimal(sec_buf);
 
   // Reserve enough horizontal space on the left for the page dots + chip text
   // before clipping the secondary value into the remaining width.
@@ -292,19 +306,24 @@ static void prv_draw_display(GContext *ctx, GRect bounds) {
   const char *x_str = calc_engine_get_x_display(s_engine);
 
   char x_short_buf[CALC_DISPLAY_MAX + 1];
+  char x_draw_buf[CALC_DISPLAY_MAX + 1];
   const char *x_display = x_str;
   bool use_compact_font = s_engine->error || strchr(x_str, 'e') != NULL;
   if (!use_compact_font) {
+    snprintf(x_draw_buf, sizeof(x_draw_buf), "%s", x_display);
+    prv_localize_decimal(x_draw_buf);
     const GRect measure_box = GRect(0, 0, 500, 40);
     GSize sz = graphics_text_layout_get_content_size(
-        x_display, fonts->x_register, measure_box, GTextOverflowModeWordWrap,
+        x_draw_buf, fonts->x_register, measure_box, GTextOverflowModeWordWrap,
         GTextAlignmentLeft);
     if (sz.w > text_w) {
       x_display = prv_shorten_repeating(x_str, x_short_buf, sizeof(x_short_buf),
                                         CALC_X_MAX_DIGITS_LECO);
       if (x_display != x_str) {
+        snprintf(x_draw_buf, sizeof(x_draw_buf), "%s", x_display);
+        prv_localize_decimal(x_draw_buf);
         sz = graphics_text_layout_get_content_size(
-            x_display, fonts->x_register, measure_box,
+            x_draw_buf, fonts->x_register, measure_box,
             GTextOverflowModeWordWrap, GTextAlignmentLeft);
       }
       use_compact_font = sz.w > text_w;
@@ -315,13 +334,15 @@ static void prv_draw_display(GContext *ctx, GRect bounds) {
       }
     }
   }
+  snprintf(x_draw_buf, sizeof(x_draw_buf), "%s", x_display);
+  prv_localize_decimal(x_draw_buf);
   GFont x_font = use_compact_font
                      ? fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD)
                      : fonts->x_register;
   graphics_context_set_text_color(ctx, s_engine->error ? GColorDarkCandyAppleRed
                                                        : COLOR_DISPLAY_TEXT);
   graphics_draw_text(
-      ctx, x_display, x_font,
+      ctx, x_draw_buf, x_font,
       GRect(text_left - (use_compact_font ? 2 : 0),
             display_rect.origin.y + 13 + (use_compact_font ? 2 : 0), text_w,
             32),
@@ -408,6 +429,9 @@ static void prv_draw_button_content(GContext *ctx, const CalcButton *btn,
   // DRG key shows the CURRENT angle mode; pressing it flips.
   if (effective_action == CALC_ACTION_DRG_TOGGLE) {
     label = s_engine->deg_mode ? "DEG" : "RAD";
+  } else if (effective_action == CALC_ACTION_DOT &&
+             calc_settings_decimal_comma()) {
+    label = ",";
   }
   graphics_context_set_text_color(ctx, text);
 

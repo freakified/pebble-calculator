@@ -17,6 +17,7 @@
 #define PERSIST_KEY_ACTION_UP       9
 #define PERSIST_KEY_ACTION_SELECT   10
 #define PERSIST_KEY_ACTION_DOWN     11
+#define PERSIST_KEY_DECIMAL_COMMA   12
 
 // Curated set of functions assignable to the three physical buttons (UP,
 // SELECT, DOWN) via Clay config. These integer values are PERSISTED and sent
@@ -74,6 +75,7 @@ void calc_settings_handle_inbox(DictionaryIterator *iter, CalcEngine *engine);
 bool calc_settings_haptic_enabled(void);
 bool calc_settings_keep_backlight(void);
 bool calc_settings_swipe_paging_enabled(void);
+bool calc_settings_decimal_comma(void);
 
 // Resolved CalcAction for each physical button (KEYFUNC_NONE -> CALC_ACTION_NOOP).
 CalcAction calc_settings_key_up_action(void);
