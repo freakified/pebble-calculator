@@ -74,7 +74,7 @@ void ce_recover_from_error(CalcEngine *e) {
     e->deg_mode = deg;
     e->memory = mem;
   } else {
-    ce_clear_entry(e);
+    ce_rpn_clear_x(e);
   }
 }
 
@@ -365,8 +365,11 @@ void calc_engine_handle_action(CalcEngine *engine, CalcAction action) {
 
     if (engine->entering) {
       if (engine->entry_len <= 1) {
-        ce_clear_entry(engine);
-        if (engine->rpn_mode) engine->stack[3] = 0.0;
+        if (engine->rpn_mode) {
+          ce_rpn_clear_x(engine);
+        } else {
+          ce_clear_entry(engine);
+        }
         goto done;
       }
       if (engine->entry[engine->entry_len - 1] == '.') {
@@ -375,8 +378,11 @@ void calc_engine_handle_action(CalcEngine *engine, CalcAction action) {
       engine->entry_len--;
       engine->entry[engine->entry_len] = '\0';
       if (engine->entry_len == 1 && engine->entry[0] == '-') {
-        ce_clear_entry(engine);
-        if (engine->rpn_mode) engine->stack[3] = 0.0;
+        if (engine->rpn_mode) {
+          ce_rpn_clear_x(engine);
+        } else {
+          ce_clear_entry(engine);
+        }
         goto done;
       }
       if (engine->rpn_mode) {

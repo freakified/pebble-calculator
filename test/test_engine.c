@@ -139,6 +139,23 @@ static void test_rpn_clear(CalcEngine *e) {
   reset_rpn(e); FEED(e, DIGIT_9, M_PLUS, ENTER);       // memory = 9
   FEED(e, BACKSPACE, BACKSPACE, M_RECALL);             // CLx then AC
   ASSERT_DISPLAY(e, "0");
+
+  // Backspacing a new entry down to empty after an operation must disable
+  // stack lift, so the next digit replaces 0 rather than pushing 0 onto Y.
+  reset_rpn(e); FEED(e, DIGIT_1, ENTER, DIGIT_2, MUL, DIGIT_1, BACKSPACE, DIGIT_3);
+  ASSERT_DISPLAY(e, "3"); ASSERT_STACK(e, 2, "2"); ASSERT_STACK(e, 1, "0");
+
+  // Same when backspacing a negated single-digit entry ("-1" -> "-" -> "0").
+  reset_rpn(e); FEED(e, DIGIT_1, ENTER, DIGIT_2, MUL, DIGIT_1, NEGATE, BACKSPACE, DIGIT_3);
+  ASSERT_DISPLAY(e, "3"); ASSERT_STACK(e, 2, "2"); ASSERT_STACK(e, 1, "0");
+
+  // Same when backspacing a multi-digit entry all the way down to empty.
+  reset_rpn(e); FEED(e, DIGIT_1, ENTER, DIGIT_2, MUL, DIGIT_1, DIGIT_4, BACKSPACE, BACKSPACE, DIGIT_3);
+  ASSERT_DISPLAY(e, "3"); ASSERT_STACK(e, 2, "2"); ASSERT_STACK(e, 1, "0");
+
+  // Counterexample: after ENTER (stack lift already disabled).
+  reset_rpn(e); FEED(e, DIGIT_1, ENTER, DIGIT_1, BACKSPACE, DIGIT_3);
+  ASSERT_DISPLAY(e, "3"); ASSERT_STACK(e, 2, "1"); ASSERT_STACK(e, 1, "0");
 }
 
 // ===========================================================================
@@ -373,6 +390,11 @@ static void test_rpn_errors(CalcEngine *e) {
   group("rpn errors");
 
   reset_rpn(e); FEED(e, DIGIT_5, ENTER, DIGIT_0, DIV);   ASSERT_DISPLAY(e, "Error");
+
+  // Recovering from an error with a digit must keep T/Z/Y intact (no spurious
+  // 0 lifted onto Y even when stack_lift_enabled was true before the error).
+  reset_rpn(e); FEED(e, DIGIT_5, ENTER, DIGIT_2, ENTER, DIGIT_2, SUB, RECIP, DIGIT_3);
+  ASSERT_DISPLAY(e, "3"); ASSERT_STACK(e, 2, "5"); ASSERT_STACK(e, 1, "0");
 }
 
 // ===========================================================================
